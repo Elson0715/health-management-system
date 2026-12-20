@@ -1,0 +1,12 @@
+.git
+.github
+.workbuddy
+node_modules
+dist
+data
+docs
+tests
+*.log
+.env
+.env.*
+!.env.example

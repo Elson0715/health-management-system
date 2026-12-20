@@ -1,0 +1,101 @@
+name: CI-CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  lint:
+    name: 1. Lint（语法与前端敏感引用检查）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: 安装依赖
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+
+  test:
+    name: 2. Test（自动化测试）
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: 安装依赖
+        run: npm ci
+      - name: 运行测试
+        run: npm test
+
+  build:
+    name: 3. Build（构建部署产物）
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: 安装依赖
+        run: npm ci
+      - name: 构建
+        run: npm run build
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: jianji-build-${{ github.sha }}
+          path: dist/
+          retention-days: 7
+
+  deploy:
+    name: 4. Deploy（仅 main 分支，前置全部通过）
+    needs: [lint, test, build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: 触发部署（部署平台 Deploy Hook / Webhook）
+        env:
+          DEPLOY_WEBHOOK_URL: ${{ secrets.DEPLOY_WEBHOOK_URL }}
+        run: |
+          if [ -z "$DEPLOY_WEBHOOK_URL" ]; then
+            echo "::error::未配置仓库 Secret：DEPLOY_WEBHOOK_URL，部署被阻断"
+            exit 1
+          fi
+          curl -fsS -X POST -H "Content-Type: application/json" \
+            -d "{\"ref\":\"${{ github.sha }}\",\"source\":\"github-actions\"}" \
+            "$DEPLOY_WEBHOOK_URL"
+          echo "部署已触发：${{ github.sha }}"
+
+      - name: 部署后健康检查（配置 PUBLIC_URL 时）
+        env:
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+        run: |
+          if [ -z "$PUBLIC_URL" ]; then
+            echo "未配置仓库变量 PUBLIC_URL，跳过在线健康检查"
+            exit 0
+          fi
+          for i in $(seq 1 18); do
+            if curl -fsS --max-time 5 "$PUBLIC_URL/health" | grep -q '"status":"ok"'; then
+              echo "在线健康检查通过（第 $i 次尝试）"
+              exit 0
+            fi
+            echo "等待服务就绪（$i/18）…"
+            sleep 5
+          done
+          echo "::error::部署后 90 秒内 /health 未返回 ok"
+          exit 1
