@@ -1,0 +1,17 @@
+# 依赖与构建产物
+node_modules/
+dist/
+
+# 环境变量与本地密钥（.env.example 是唯一允许入库的环境示例）
+.env
+.env.*
+!.env.example
+
+# 本地数据库与日志
+data/*.db
+data/*.db-*
+*.log
+
+# 操作系统
+.DS_Store
+Thumbs.db
