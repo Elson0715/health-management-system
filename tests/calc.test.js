@@ -19,7 +19,7 @@ test('T2 健康计算：男性 BMR / TDEE / 推荐摄入（Mifflin-St Jeor）', 
 test('T2 健康计算：女性 BMR 与 1200 kcal 下限保护', () => {
   const p = { gender: 'female', age: 30, height_cm: 165, weight_kg: 60, activity_level: 'sedentary', goal: 'keep' };
   assert.equal(calcBmr(p), 1320.25);
-  assert.equal(calcTargetIntake(p), 1320);
+  assert.equal(calcTargetIntake(p), 1584);
   const tiny = { gender: 'female', age: 30, height_cm: 150, weight_kg: 45, activity_level: 'sedentary', goal: 'lose' };
   assert.equal(calcTargetIntake(tiny), 1200);
 });
