@@ -88,7 +88,8 @@ not ok 1 - T7 数据隔离：他人列表不可见、越权删除返回 404 且�
 
 以下内容必须等真实操作发生后，凭平台页面与命令输出补入；**在发生之前，不得在本文件或报告中填写任何"成功记录"**：
 
-- [ ] 首次 `git push` 到 GitHub 并触发 Actions：记录 run 链接、各阶段耗时、结论截图。
+- [x] 2026-12-20 首次 `git push` 到 Gitee（https://gitee.com/Elsonn/health-management-system ，main 分支，含本文件提交共 13 次提交）：推送成功；Gitee API 匿名可读提交记录（https://gitee.com/api/v5/repos/Elsonn/health-management-system/commits 返回 200），网页端仓库页需登录后查看。
+- [ ] GitHub Actions 真实运行：仓库当前托管在 Gitee，`.github/workflows/ci-cd.yml` 不会被 Gitee 执行；需推送到 GitHub 启用 Actions（或改用 Gitee Go）后再记录 run 链接、各阶段耗时与结论截图。
 - [ ] 一次真实的流水线失败 → 修复 / 回滚：记录触发提交、红色步骤与错误日志关键行、修复或回滚操作、恢复耗时。
 - [ ] 公网部署：记录平台、线上地址、`/health` 返回、演示账号登录、重启后数据仍在的验证。
 - [ ] 回滚演练：记录方式（`git revert` / 平台回滚 / 数据库备份恢复）、执行人与耗时。
