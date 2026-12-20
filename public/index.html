@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>健迹 · 个人全维度健康智能监管与数据洞察</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="auth-view" class="auth-view">
+    <section class="auth-brand">
+      <div class="brand-mark"><span class="brand-dot"></span>健迹 <small>HealthTrace</small></div>
+      <h1>把身体的账，算清楚。</h1>
+      <p class="auth-lead">个人全维度健康智能监管与数据洞察系统：记录饮食与运动，基于你的 BMR / TDEE 生成热量平衡看板与可执行洞察。</p>
+      <ul class="auth-points">
+        <li>个人健康档案，自动计算 BMI、BMR、TDEE 与每日推荐摄入</li>
+        <li>40 项常见食物与 26 项运动的营养 / 消耗换算</li>
+        <li>热量平衡、三大营养素、热力日历、体重趋势与综合评分看板</li>
+      </ul>
+      <p class="auth-version">v1.0 · 数据存储在独立 SQLite 数据库，按账号完全隔离</p>
+    </section>
+    <section class="auth-card">
+      <div class="auth-tabs" role="tablist">
+        <button id="tab-login" class="auth-tab active" type="button">登录</button>
+        <button id="tab-register" class="auth-tab" type="button">注册新账号</button>
+      </div>
+      <form id="auth-form" novalidate>
+        <label class="field">邮箱
+          <input id="auth-email" type="email" autocomplete="username" placeholder="you@example.com" required>
+        </label>
+        <label class="field">密码
+          <input id="auth-password" type="password" autocomplete="current-password" placeholder="8–72 位，需同时包含字母和数字" required>
+        </label>
+        <p id="auth-error" class="form-error" hidden></p>
+        <button id="auth-submit" class="btn primary block" type="submit">登录</button>
+      </form>
+      <p class="auth-hint">演示账号：demo@jianji.app / Demo@12345（执行 npm run seed 后可用）</p>
+    </section>
+  </div>
+
+  <div id="app-view" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="brand-dot"></span>健迹 <small>HealthTrace</small></div>
+      <nav class="tabs" id="main-tabs" aria-label="主导航">
+        <button type="button" data-tab="dashboard" class="tab active">数据看板</button>
+        <button type="button" data-tab="profile" class="tab">健康档案</button>
+        <button type="button" data-tab="meals" class="tab">饮食记录</button>
+        <button type="button" data-tab="exercise" class="tab">运动记录</button>
+      </nav>
+      <div class="userbox">
+        <span id="user-email" class="user-email"></span>
+        <button type="button" id="logout-btn" class="btn ghost small">退出</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- 数据看板 -->
+      <section id="tab-dashboard" class="tab-panel">
+        <div class="panel-head">
+          <div>
+            <h2>健康数据看板</h2>
+            <p class="muted" id="dash-subtitle">加载中…</p>
+          </div>
+          <label class="inline-field">时间范围
+            <select id="range-select">
+              <option value="7" selected>近 7 天</option>
+              <option value="30">近 30 天</option>
+              <option value="90">近 90 天</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="dash-empty" class="empty-tip" hidden>还没有健康档案。请先到「健康档案」填写基础信息，看板才能计算你的专属目标与评分。</div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">今日摄入</span>
+            <div class="kpi-value"><strong id="kpi-intake">—</strong><small>kcal</small></div>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">今日运动消耗</span>
+            <div class="kpi-value"><strong id="kpi-burn">—</strong><small>kcal</small></div>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">热量平衡（摄入 − 目标）</span>
+            <div class="kpi-value"><strong id="kpi-balance">—</strong><small id="kpi-balance-note">kcal</small></div>
+          </div>
+          <div class="kpi-card score-card">
+            <span class="kpi-label">今日综合评分</span>
+            <div id="score-ring" class="score-ring"></div>
+          </div>
+        </div>
+
+        <section class="card">
+          <h3>今日健康洞察</h3>
+          <ul id="insights-list" class="insights"></ul>
+          <p id="llm-note" class="muted small" hidden></p>
+        </section>
+
+        <div class="chart-grid">
+          <section class="card wide">
+            <h3>热量平衡 <span class="legend"><i class="sw sw-intake"></i>摄入 <i class="sw sw-burn"></i>运动消耗 <i class="sw sw-target"></i>目标摄入</span></h3>
+            <div id="chart-calorie" class="chart"></div>
+          </section>
+
+          <section class="card">
+            <h3>三大营养素供能占比（今日）</h3>
+            <div class="macro-wrap">
+              <div id="chart-macro" class="chart donut"></div>
+              <ul id="macro-legend" class="legend-list"></ul>
+            </div>
+          </section>
+
+          <section class="card">
+            <h3>营养指标达标（今日）</h3>
+            <div id="nutrient-bars" class="bars"></div>
+          </section>
+
+          <section class="card">
+            <h3>运动打卡热力 <span class="muted small">近 28 天 · 分钟</span></h3>
+            <div id="heatmap" class="heatmap"></div>
+            <div class="heat-legend"><span>少</span><i class="hm h0"></i><i class="hm h1"></i><i class="hm h2"></i><i class="hm h3"></i><i class="hm h4"></i><span>多</span></div>
+          </section>
+
+          <section class="card">
+            <h3>体重 / 体脂率趋势 <span class="legend"><i class="sw sw-weight"></i>体重 <i class="sw sw-fat"></i>体脂率 <i class="sw sw-target"></i>目标体重</span></h3>
+            <div id="chart-body" class="chart"></div>
+          </section>
+
+          <section class="card wide">
+            <h3>评分构成（今日）</h3>
+            <div id="score-parts" class="score-parts"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- 健康档案 -->
+      <section id="tab-profile" class="tab-panel" hidden>
+        <div class="panel-head">
+          <div>
+            <h2>健康档案</h2>
+            <p class="muted">这些数据用于计算 BMI、BMR（Mifflin-St Jeor）、TDEE 与每日推荐摄入，保存后立即生效。</p>
+          </div>
+        </div>
+        <div class="profile-layout">
+          <form id="profile-form" class="card form-grid" novalidate>
+            <label class="field">性别
+              <select id="pf-gender"><option value="male">男</option><option value="female">女</option></select>
+            </label>
+            <label class="field">年龄（岁）
+              <input id="pf-age" type="number" min="10" max="100" step="1" required>
+            </label>
+            <label class="field">身高（cm）
+              <input id="pf-height" type="number" min="100" max="250" step="0.1" required>
+            </label>
+            <label class="field">当前体重（kg）
+              <input id="pf-weight" type="number" min="25" max="300" step="0.1" required>
+            </label>
+            <label class="field">体脂率（%）
+              <input id="pf-fat" type="number" min="3" max="70" step="0.1" placeholder="可选">
+            </label>
+            <label class="field">腰围（cm）
+              <input id="pf-waist" type="number" min="30" max="200" step="0.1" placeholder="可选">
+            </label>
+            <label class="field">活动水平
+              <select id="pf-activity">
+                <option value="sedentary">久坐（几乎不运动）</option>
+                <option value="light">轻度活动（每周 1–3 次）</option>
+                <option value="moderate">中度活动（每周 3–5 次）</option>
+                <option value="active">高强度活动（每周 6–7 次）</option>
+              </select>
+            </label>
+            <label class="field">健康目标
+              <select id="pf-goal">
+                <option value="lose">减脂</option>
+                <option value="keep">维持体重</option>
+                <option value="gain">增肌</option>
+              </select>
+            </label>
+            <label class="field">目标体重（kg）
+              <input id="pf-target-weight" type="number" min="25" max="300" step="0.1" placeholder="可选">
+            </label>
+            <label class="field">目标体脂率（%）
+              <input id="pf-target-fat" type="number" min="3" max="70" step="0.1" placeholder="可选">
+            </label>
+            <p id="profile-error" class="form-error span-2" hidden></p>
+            <div class="form-actions span-2">
+              <button class="btn primary" type="submit">保存档案并计算</button>
+              <span id="profile-saved" class="form-ok" hidden>已保存并更新能量画像</span>
+            </div>
+          </form>
+
+          <aside class="card metrics-card">
+            <h3>我的能量画像</h3>
+            <div id="metrics-box" class="metrics-box"><p class="muted">保存档案后显示</p></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- 饮食记录 -->
+      <section id="tab-meals" class="tab-panel" hidden>
+        <div class="panel-head">
+          <div>
+            <h2>饮食记录</h2>
+            <p class="muted">搜索食物并填写克数，系统按每 100 g 营养数据自动换算热量与营养素。</p>
+          </div>
+          <label class="inline-field">日期 <input id="meal-date" type="date"></label>
+        </div>
+
+        <section class="card">
+          <form id="meal-form" class="inline-form" novalidate>
+            <label class="field">餐次
+              <select id="meal-type">
+                <option value="breakfast">早餐</option>
+                <option value="lunch" selected>午餐</option>
+                <option value="dinner">晚餐</option>
+                <option value="snack">加餐</option>
+              </select>
+            </label>
+            <label class="field grow">搜索食物
+              <input id="food-search" type="search" placeholder="如：米饭、鸡胸肉、奶茶" autocomplete="off">
+            </label>
+            <label class="field grow">选择食物
+              <select id="food-select"></select>
+            </label>
+            <label class="field">克数（g）
+              <input id="meal-grams" type="number" min="1" max="2000" step="1" value="100" required>
+            </label>
+            <button class="btn primary" type="submit">添加记录</button>
+          </form>
+          <p id="meal-error" class="form-error" hidden></p>
+        </section>
+
+        <section class="card">
+          <h3>当日记录 <span id="meal-totals" class="muted small"></span></h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>餐次</th><th>食物</th><th class="num">克数</th><th class="num">热量 kcal</th><th class="num">蛋白质 g</th><th class="num">脂肪 g</th><th class="num">碳水 g</th><th class="num">钠 mg</th><th></th></tr></thead>
+              <tbody id="meal-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- 运动记录 -->
+      <section id="tab-exercise" class="tab-panel" hidden>
+        <div class="panel-head">
+          <div>
+            <h2>运动记录</h2>
+            <p class="muted">运动消耗 = MET × 当前体重(kg) × 时长(h)，体重取自健康档案。</p>
+          </div>
+          <label class="inline-field">日期 <input id="exercise-date" type="date"></label>
+        </div>
+
+        <section class="card">
+          <form id="exercise-form" class="inline-form" novalidate>
+            <label class="field">分类
+              <select id="ex-category">
+                <option value="">全部</option>
+                <option value="cardio">有氧运动</option>
+                <option value="strength">力量训练</option>
+                <option value="sport">球类与身心</option>
+              </select>
+            </label>
+            <label class="field grow">运动项目
+              <select id="ex-select"></select>
+            </label>
+            <label class="field">时长（分钟）
+              <input id="ex-minutes" type="number" min="1" max="600" step="1" value="30" required>
+            </label>
+            <label class="field">时段
+              <select id="ex-period">
+                <option value="any" selected>不限</option>
+                <option value="morning">上午</option>
+                <option value="afternoon">下午</option>
+                <option value="evening">晚上 / 睡前</option>
+              </select>
+            </label>
+            <button class="btn primary" type="submit">添加记录</button>
+          </form>
+          <p id="exercise-error" class="form-error" hidden></p>
+        </section>
+
+        <section class="card">
+          <h3>当日记录 <span id="exercise-totals" class="muted small"></span></h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>运动项目</th><th>分类</th><th class="num">时长 min</th><th>时段</th><th class="num">消耗 kcal</th><th></th></tr></thead>
+              <tbody id="exercise-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

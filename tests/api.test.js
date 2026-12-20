@@ -18,6 +18,12 @@ test('T1 健康检查与统一 404：/health 返回 ok，未知 API 返回 JSON 
   const miss = await api(t.base, '/api/not-exist');
   assert.equal(miss.status, 404);
   assert.equal(miss.json.error.code, 'NOT_FOUND');
+  const home = await fetch(`${t.base}/`);
+  assert.equal(home.status, 200);
+  assert.match(await home.text(), /健迹/);
+  const page404 = await fetch(`${t.base}/no-such-page`);
+  assert.equal(page404.status, 404);
+  assert.match(await page404.text(), /404/);
 });
 
 test('T3 注册 / 登录 / 登出与会话校验', async () => {
