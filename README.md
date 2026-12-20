@@ -9,11 +9,13 @@
 | 项目 | 地址 / 值 |
 |---|---|
 | 线上地址（公网） | 【待部署后填写：https://…】 |
-| Git 仓库地址 | 【待推送远程仓库后填写：https://github.com/… 或 https://gitee.com/…】 |
+| Git 仓库地址 | https://gitee.com/Elsonn/health-management-system （SSH：`git@gitee.com:Elsonn/health-management-system.git`） |
 | 演示账号 | `demo@jianji.app` / `Demo@12345`（执行 `npm run seed` 后生成） |
 | 健康检查 | `<线上地址>/health` |
 
 > 说明：本项目由 AI（WorkBuddy）辅助完成编码、测试与文档，详见 [AI_LOG.md](./AI_LOG.md) 与 [spec.md](./spec.md)。
+>
+> CI/CD 说明：仓库内置 GitHub Actions 工作流（`.github/workflows/ci-cd.yml`，lint → test → build → deploy）。当前远程仓库托管在 Gitee，Gitee 不会执行 GitHub Actions；如需远程触发流水线，可将仓库镜像/推送到 GitHub 后启用 Actions，或按同等步骤改用 Gitee Go。本地 `npm run lint`、`npm test`、`npm run build` 均已实际通过。
 
 ## 功能一览（3 个核心功能 + 1 个亮点）
 
