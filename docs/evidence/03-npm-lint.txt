@@ -1,0 +1,5 @@
+
+> jianji-health@1.0.0 lint
+> node scripts/lint.mjs
+
+[lint] 通过：16 个 JS 文件语法正常，前端未发现敏感引用

@@ -1,0 +1,21 @@
+* 2e24083 (HEAD -> main) docs: README、AI_LOG（9 步提示词拆分为 R1-R12 多轮记录 + 3 次真实翻车）与原始需求留档
+* a8e00a0 chore(T1): 种子数据、lint/build 脚本、Dockerfile 与 GitHub Actions 流水线（lint→test→build→deploy）
+* 774fef2 feat(前端): 登录注册、档案、饮食/运动记录与手写 SVG 看板（无外部 CDN）；补充首页与 404 页面断言
+* ec42253 feat(T1,T3-T8): 零依赖后端（认证会话/档案/日志/看板/洞察/健康检查）；修复删除接口未按 user_id 限定（T7 越权删除被测试捕获）
+* ef30287 test(T1,T3-T8): 接口测试（健康检查/认证/档案/日志/隔离/看板/LLM 降级）
+* bd5f6a3 fix: npm test 改用显式测试文件通配（Node 22 Windows 不把 tests/ 当目录执行）
+* 455c991 feat(T2): 健康计算核心（BMR/TDEE/运动消耗/营养换算/日期工具）并修正浮点四舍五入与测试期望
+* 40fbb7a test(T2): 先写健康计算与日期工具测试（BMR/TDEE/消耗/换算）
+* dcc1fc2 docs: 添加 spec.md（MVP 范围、数据模型、接口契约、8 个验收任务）
+* 13030e8 chore: 初始化工程骨架（零依赖 Node + SQLite，.env.example 与 .gitignore）
+2e24083 | 2026-12-20 19:31 | docs: README、AI_LOG（9 步提示词拆分为 R1-R12 多轮记录 + 3 次真实翻车）与原始需求留档
+a8e00a0 | 2026-12-20 19:29 | chore(T1): 种子数据、lint/build 脚本、Dockerfile 与 GitHub Actions 流水线（lint→test→build→deploy）
+774fef2 | 2026-12-20 19:29 | feat(前端): 登录注册、档案、饮食/运动记录与手写 SVG 看板（无外部 CDN）；补充首页与 404 页面断言
+ec42253 | 2026-12-20 19:24 | feat(T1,T3-T8): 零依赖后端（认证会话/档案/日志/看板/洞察/健康检查）；修复删除接口未按 user_id 限定（T7 越权删除被测试捕获）
+ef30287 | 2026-12-20 19:24 | test(T1,T3-T8): 接口测试（健康检查/认证/档案/日志/隔离/看板/LLM 降级）
+bd5f6a3 | 2026-12-20 19:21 | fix: npm test 改用显式测试文件通配（Node 22 Windows 不把 tests/ 当目录执行）
+455c991 | 2026-12-20 19:21 | feat(T2): 健康计算核心（BMR/TDEE/运动消耗/营养换算/日期工具）并修正浮点四舍五入与测试期望
+40fbb7a | 2026-12-20 19:20 | test(T2): 先写健康计算与日期工具测试（BMR/TDEE/消耗/换算）
+dcc1fc2 | 2026-12-20 19:20 | docs: 添加 spec.md（MVP 范围、数据模型、接口契约、8 个验收任务）
+13030e8 | 2026-12-20 19:20 | chore: 初始化工程骨架（零依赖 Node + SQLite，.env.example 与 .gitignore）---
+total commits: 10
