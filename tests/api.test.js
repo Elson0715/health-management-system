@@ -1,6 +1,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startTestApp, api, registerUser, uniqueEmail, DEMO_PROFILE } from './helpers.js';
+import { todayLocalStr } from '../src/calc.js';
 
 let t;
 before(async () => {
@@ -194,7 +195,9 @@ test('T7 数据隔离：他人列表不可见、越权删除返回 404 且原数
 test('T8 看板聚合、评分与规则洞察（钠超标触发对应建议）', async () => {
   const u = await registerUser(t.base, uniqueEmail('dash'));
   await api(t.base, '/api/profile', { method: 'PUT', cookie: u.cookie, body: DEMO_PROFILE });
-  const day = '2026-12-20';
+  // 用「今天」而不是写死日期：PUT /api/profile 写入的身体指标日期是当天，
+  // 写死过去日期会导致 body 趋势区间（截至 end）查不到当天指标而误报失败。
+  const day = todayLocalStr();
   const all = await api(t.base, '/api/foods', { cookie: u.cookie });
   const byName = (name) => all.json.items.find((f) => f.name === name);
   const foods = [['rice', '米饭', 200, 'lunch'], ['noodle', '方便面', 100, 'dinner'], ['chicken', '炸鸡', 100, 'dinner'], ['chips', '薯片', 100, 'snack']];
