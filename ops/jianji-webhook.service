@@ -1,0 +1,14 @@
+[Unit]
+Description=Jianji health deploy webhook receiver
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/jianji-webhook.env
+ExecStart=/usr/bin/python3 /opt/jianji-health/ops/webhook-server.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
