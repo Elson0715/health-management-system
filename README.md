@@ -8,14 +8,14 @@
 
 | 项目 | 地址 / 值 |
 |---|---|
-| 线上地址（公网） | 【待部署后填写：https://…】 |
-| Git 仓库地址 | https://gitee.com/Elsonn/health-management-system （SSH：`git@gitee.com:Elsonn/health-management-system.git`） |
-| 演示账号 | `demo@jianji.app` / `Demo@12345`（执行 `npm run seed` 后生成） |
-| 健康检查 | `<线上地址>/health` |
+| 线上地址（公网） | **http://101.37.204.150:3000** （阿里云 ECS · Ubuntu 22.04 · Docker 容器） |
+| 健康检查 | http://101.37.204.150:3000/health |
+| Git 仓库 | Gitee：https://gitee.com/Elsonn/health-management-system （主仓库）<br>GitHub：https://github.com/Elson0715/health-management-system （执行 CI/CD 流水线） |
+| 演示账号 | `demo@jianji.app` / `Demo@12345`（`npm run seed`，线上已灌入） |
 
 > 说明：本项目由 AI（WorkBuddy）辅助完成编码、测试与文档，详见 [AI_LOG.md](./AI_LOG.md) 与 [spec.md](./spec.md)。
 >
-> CI/CD 说明：仓库内置 GitHub Actions 工作流（`.github/workflows/ci-cd.yml`，lint → test → build → deploy）。当前远程仓库托管在 Gitee，Gitee 不会执行 GitHub Actions；如需远程触发流水线，可将仓库镜像/推送到 GitHub 后启用 Actions，或按同等步骤改用 Gitee Go。本地 `npm run lint`、`npm test`、`npm run build` 均已实际通过。
+> CI/CD 说明：仓库内置 GitHub Actions 工作流（`.github/workflows/ci-cd.yml`：lint → test → build → deploy），在 GitHub 仓库实际运行。`deploy` 阶段通过 Secret `DEPLOY_WEBHOOK_URL` 调用服务器上的 webhook 接收器（`ops/webhook-server.py`，9090 端口），由 `ops/deploy.sh` 完成「拉取 main → 构建镜像 → 重建容器 → `/health` 探活」。Gitee 仅作代码托管，不执行 GitHub Actions。
 
 ## 功能一览（3 个核心功能 + 1 个亮点）
 
@@ -81,24 +81,36 @@ npm start                 # http://localhost:3000 ，/health 返回 {"status":"o
 | `LLM_API_URL` / `LLM_API_KEY` / `LLM_MODEL` | 可选，OpenAI 兼容的 Chat Completions 接口 | 空（只用规则洞察） |
 | `LLM_TIMEOUT_MS` | 大模型摘要超时（毫秒） | `4000` |
 
-## 部署步骤（Docker / 支持持久化磁盘的平台）
+## 部署步骤（阿里云 ECS · Docker）
 
-以「Docker 容器 + 持久化磁盘 + Deploy Hook」为例（Render、Zeabur、Railway、阿里云 / 腾讯云服务器均可按此思路）：
+### 当前线上环境
 
-1. 将仓库推送到 GitHub，并把 `Dockerfile` 作为构建方式（Render 选择 *Docker* 时自动识别）。
-2. 挂载持久化磁盘到 `/data`，配置环境变量：`DB_PATH=/data/jianji.db`、`COOKIE_SECURE=1`、`NODE_ENV=production`；如需大模型摘要再配置 `LLM_*`（密钥只放平台环境变量，绝不写入仓库）。
-3. 健康检查路径填写 `/health`；平台分配的 HTTPS 域名即为线上地址，写入本 README 与报告 1.5。
-4. 首次部署后在平台控制台执行一次种子脚本（或用 SSH 进入容器）：`npm run seed`。
-5. 在部署平台创建 Deploy Hook，把 URL 填到 GitHub 仓库 `Settings → Secrets and variables → Actions` 的 `DEPLOY_WEBHOOK_URL`；把线上地址填入 Variables 的 `PUBLIC_URL`。此后 main 分支的每次通过推送都会自动触发部署，并在部署后 90 秒内轮询 `/health` 确认上线。
-6. 自建服务器可直接：
+| 项 | 值 |
+|---|---|
+| 服务器 | 阿里云 ECS 经济型 e · 2 核 2G · Ubuntu 22.04 · 公网 IP `101.37.204.150` |
+| 代码目录 | `/opt/jianji-health`（`origin` → GitHub 仓库，部署时 `git fetch origin main`） |
+| 数据目录 | `/opt/jianji-data` → 容器内 `/data/jianji.db`（持久化卷，重建容器 / 重启机器不丢） |
+| 容器 | `jianji`（`jianji-health:latest`，`--restart=always`，`-p 3000:3000`，`TZ=Asia/Shanghai`） |
+| 部署 webhook | systemd 服务 `jianji-webhook` → `python3 /opt/jianji-health/ops/webhook-server.py`，监听 `0.0.0.0:9090`；密钥 `WEBHOOK_TOKEN` 存 `/etc/jianji-webhook.env`（chmod 600，不入库），`ops/jianji-webhook.service` 为单元文件 |
+
+一键部署脚本（GitHub Actions `deploy` 阶段实际调用；也可在服务器手动执行）：
 
 ```bash
-docker build -t jianji-health:latest .
-docker run -d --name jianji -p 3000:3000 -v jianji-data:/data \
-  -e COOKIE_SECURE=0 -e DB_PATH=/data/jianji.db jianji-health:latest
-docker exec jianji node --disable-warning=ExperimentalWarning scripts/seed.mjs
-curl http://localhost:3000/health
+bash /opt/jianji-health/ops/deploy.sh
+# git fetch origin main → docker build -t jianji-health:latest . → docker rm -f jianji
+# → docker run -d --name jianji --restart=always -p 3000:3000 -v /opt/jianji-data:/data
+#   -e NODE_ENV=production -e DB_PATH=/data/jianji.db -e TZ=Asia/Shanghai
+# → 轮询 127.0.0.1:3000/health → 幂等执行 seed
 ```
+
+GitHub 仓库配置（`Settings → Secrets and variables → Actions`）：Secret `DEPLOY_WEBHOOK_URL = http://101.37.204.150:9090/deploy?token=<WEBHOOK_TOKEN>`；Variable `PUBLIC_URL = http://101.37.204.150:3000`。首次部署（安装 Docker、克隆仓库、起容器）的完整过程见实训报告 6.2。
+
+### 通用 Docker 部署（Render / 其它服务器）
+
+1. 构建并运行容器：`docker build -t jianji-health:latest .`，挂载持久化卷到 `/data`，配置 `DB_PATH=/data/jianji.db`、`NODE_ENV=production`、`TZ=Asia/Shanghai`；若走 HTTPS 再加 `COOKIE_SECURE=1`；如需大模型摘要再配置 `LLM_*`（密钥只放环境变量，绝不入库）。
+2. 健康检查路径 `/health`；线上地址即 `<公网地址>:3000`，写入本 README 与报告 1.5。
+3. 首次启动后执行 `docker exec jianji node --disable-warning=ExperimentalWarning scripts/seed.mjs` 灌入演示账号与近 14 天数据（幂等，可重复执行）。
+4. 在 GitHub 仓库配置 `DEPLOY_WEBHOOK_URL` 与 `PUBLIC_URL`；此后 `main` 每次通过推送都会自动触发部署，并在部署后 90 秒内轮询 `/health` 确认上线。
 
 **回滚方式**：① 代码/配置回归 → `git revert` 产生新提交，流水线重新构建并部署上一版本；② 平台侧回滚 → 在部署平台选择上一成功版本重新发布；③ 数据损坏 → 用部署前的数据库备份文件覆盖 `/data/jianji.db` 后重启容器。
 
@@ -124,6 +136,7 @@ jianji-health/
 ├─ src/                  后端：config / db / calc / insights / llm / app / server / reference-data
 ├─ public/               前端：index.html / styles.css / charts.js / app.js / 404.html / 500.html
 ├─ scripts/              seed.mjs（种子数据）、lint.mjs、build.mjs
+├─ ops/                  服务器部署 webhook 接收器（webhook-server.py）、deploy.sh、systemd 单元
 ├─ tests/                calc.test.js（单元）、api.test.js（接口）、helpers.js
 ├─ docs/evidence/        真实过程证据（越权测试失败输出、界面本地截图等）
 ├─ .github/workflows/    ci-cd.yml
