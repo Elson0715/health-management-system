@@ -16,7 +16,7 @@ export const ACTIVITY_LABELS = Object.freeze({
 export const GOAL_DELTA = Object.freeze({ lose: -400, keep: 0, gain: 250 });
 export const GOAL_LABELS = Object.freeze({ lose: '减脂', keep: '维持体重', gain: '增肌' });
 
-export const MIN_INTAKE_KCAL = 1200;
+export const MIN_INTAKE_KCAL = 1000;
 export const SODIUM_LIMIT_MG = 2000;
 export const SUGAR_LIMIT_G = 50;
 export const SUGAR_IDEAL_G = 25;
