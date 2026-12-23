@@ -72,19 +72,28 @@ jobs:
         env:
           DEPLOY_WEBHOOK_URL: ${{ secrets.DEPLOY_WEBHOOK_URL }}
         run: |
-          if [ -z "$DEPLOY_WEBHOOK_URL" ]; then
+          # 网页复制 Secret 时容易夹带换行 / 空格 / 不间断空格，curl 会报 URL rejected: Malformed input
+          # 这里先去掉所有空白字符（含 \r \n、NBSP、全角空格）再校验，避免隐形字符导致部署失败
+          URL="$(printf '%s' "$DEPLOY_WEBHOOK_URL" | tr -d '[:space:]' | sed 's/\xc2\xa0//g; s/\xe3\x80\x80//g')"
+          if [ -z "$URL" ]; then
             echo "::error::未配置仓库 Secret：DEPLOY_WEBHOOK_URL，部署被阻断"
             exit 1
           fi
+          case "$URL" in
+            http://*|https://*) ;;
+            *) echo "::error::DEPLOY_WEBHOOK_URL 格式无效（应以 http:// 或 https:// 开头）"; exit 1 ;;
+          esac
           curl -fsS -X POST -H "Content-Type: application/json" \
             -d "{\"ref\":\"${{ github.sha }}\",\"source\":\"github-actions\"}" \
-            "$DEPLOY_WEBHOOK_URL"
+            "$URL"
           echo "部署已触发：${{ github.sha }}"
 
       - name: 部署后健康检查（配置 PUBLIC_URL 时）
         env:
           PUBLIC_URL: ${{ vars.PUBLIC_URL }}
         run: |
+          PUBLIC_URL="$(printf '%s' "$PUBLIC_URL" | tr -d '[:space:]' | sed 's/\xc2\xa0//g; s/\xe3\x80\x80//g')"
+          PUBLIC_URL="${PUBLIC_URL%/}"
           if [ -z "$PUBLIC_URL" ]; then
             echo "未配置仓库变量 PUBLIC_URL，跳过在线健康检查"
             exit 0
