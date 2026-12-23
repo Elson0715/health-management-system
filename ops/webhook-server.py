@@ -17,6 +17,7 @@
 import hmac
 import json
 import os
+import re
 import subprocess
 import threading
 import time
@@ -97,7 +98,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         # 访问日志不记录 query string，避免 WEBHOOK_TOKEN 落到 journal
-        msg = (fmt % args).replace("token=", "token=***")
+        msg = re.sub(r"(token=)[^&\s\"]*", r"\1***", fmt % args)
         print("[webhook] " + msg, flush=True)
 
 
